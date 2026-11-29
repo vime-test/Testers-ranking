@@ -3,29 +3,49 @@
   "placements": {
     "Dusha.png": {
       "row": 0,
-      "slot": 0
+      "slot": 3
     },
     "Hamitchi.png": {
       "row": 1,
-      "slot": 1
-    },
-    "Kaossent.png": {
-      "row": 1,
       "slot": 2
     },
+    "Kaossent.png": {
+      "row": 3,
+      "slot": 0
+    },
     "Kurwi.png": {
-      "row": 0,
-      "slot": 1
+      "row": 1,
+      "slot": 0
     },
     "Stozeks.png": {
+      "row": 3,
+      "slot": 1
+    },
+    "_CHEN_.png": {
       "row": 2,
       "slot": 0
     },
-    "_CHEN_.png": {
+    "bloodbarf.png": {
+      "row": 2,
+      "slot": 1
+    },
+    "evpa.png": {
+      "row": 2,
+      "slot": 2
+    },
+    "CuperFan.png": {
       "row": 1,
+      "slot": 1
+    },
+    "Саша.png": {
+      "row": 0,
       "slot": 0
     },
-    "bloodbarf.png": {
+    "Broykboy.png": {
+      "row": 0,
+      "slot": 1
+    },
+    "туберкулез.png": {
       "row": 0,
       "slot": 2
     }
