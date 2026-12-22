@@ -15,7 +15,7 @@
     },
     "Hamitchi.png": {
       "row": 1,
-      "slot": 0
+      "slot": 1
     },
     "Kaossent.png": {
       "row": 2,
@@ -23,7 +23,7 @@
     },
     "Kurwi.png": {
       "row": 1,
-      "slot": 2
+      "slot": 0
     },
     "Stozeks.png": {
       "row": 2,
@@ -35,7 +35,7 @@
     },
     "bloodbarf.png": {
       "row": 1,
-      "slot": 1
+      "slot": 2
     },
     "evpa.png": {
       "row": 2,
