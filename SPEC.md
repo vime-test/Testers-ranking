@@ -484,7 +484,7 @@ interface around it should be quiet enough to look like a display case for it.
 - **Motion.** The settle when an item lands in a cell, plus the snow overlay below. No entrance
   animations, no hover transitions on every element.
 - **Backdrop.** On wide screens `backdrop.js` continues the sky, grass and soil on both sides of the
-  square. The square, the grid and the export are unaffected. If the artwork changes, remeasure `SIDES`.
+  square, with mountains, trees and buried things that thin out towards the join. The square, the grid and the export are unaffected. If the artwork changes, remeasure `SIDES`.
 - **Snow.** `snow.js` draws falling snow that piles on the roof, the grass and the tray cards and
   buttons, never inside the rooms. Swiping one way along a pile rolls it into a
   snowball that grows with the snow collected (a thin layer is just swept away); balls can be grabbed, carried and thrown, and keep
