@@ -283,11 +283,12 @@
       if (blockAt(x, y)) { x = p.x; y = p.y; }
       chunks.push({
         x: x, y: y, area: area / count,
-        vx: p.vx * 0.25 + rand(-70, 70),
-        vy: p.grounded ? rand(-220, -40) : p.vy * 0.2 + rand(-120, 40)
+        // Snow is soft: it slumps where it broke, with next to no rebound.
+        vx: p.vx * 0.08 + (p.grounded ? rand(-170, 170) : rand(-45, 45)),
+        vy: p.grounded ? 0 : Math.max(0, p.vy * 0.2) + rand(-15, 40)
       });
     }
-    spray(p.x, p.y, Math.ceil(p.r), 0, -120, 160); // fine powder, just for show
+    spray(p.x, p.y, Math.ceil(p.r * 0.7), 0, -20, 70); // fine powder, just for show
   }
 
   function blockAt(x, y) {
@@ -317,7 +318,7 @@
     if (!blockAt(c.x, c.y)) {
       if (blockAt(x, c.y)) { // wall
         x = c.x;
-        c.vx *= -0.3;
+        c.vx = 0;
       }
       if (c.vy < 0 && blockAt(x, y)) { // ceiling
         y = c.y;
