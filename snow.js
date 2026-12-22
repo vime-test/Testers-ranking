@@ -31,19 +31,33 @@
 
   // Ledges in assets/background.png, measured in its 1024px space.
   var BG_SIZE = 1024;
+  // closed: walls at both ends, so heaped snow stays on it.
   // toEdge: carries on across the scenery beside the square (backdrop.js).
   var LEDGES = [
     { key: "roof", x: 62, y: 68, w: 900, cap: 14 },
-    { key: "grassL", x: 0, y: 729, w: 70, cap: 9, toEdge: "left" },
-    { key: "grassR", x: 953, y: 742, w: 71, cap: 9, toEdge: "right" }
+    { key: "grassL", x: 0, y: 729, w: 70, cap: 9, toEdge: "left", closed: true },
+    { key: "grassR", x: 953, y: 742, w: 71, cap: 9, toEdge: "right", closed: true }
   ];
   var HOUSE = { x: 70, y: 68, w: 883, h: 892 };
+  var ROOM = { x: 88, w: 848 };           // between the inner faces of the walls
+  var ROOM_FLOORS = [292, 511, 728, 942];
+  // Solid to snowballs: the roof, the beam under each room and both walls.
+  var BLOCKS = [
+    { x: 62, y: 68, w: 900, h: 28 },
+    { x: 70, y: 292, w: 883, h: 26 },
+    { x: 70, y: 511, w: 883, h: 17 },
+    { x: 70, y: 728, w: 883, h: 18 },
+    { x: 70, y: 942, w: 883, h: 18 },
+    { x: 70, y: 68, w: 18, h: 892 },
+    { x: 936, y: 68, w: 17, h: 892 }
+  ];
 
   var canvas = document.getElementById("snowCanvas");
   var toggle = document.getElementById("snowBtn");
   var stage = document.getElementById("stage");
   var building = document.getElementById("building");
   var trayBody = document.getElementById("trayBody");
+  var panel = trayBody.closest(".tray");
   var ctx = canvas.getContext("2d");
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -51,6 +65,9 @@
   var W = 0, H = 0;
   var flakes = [], bits = [], balls = [], surfaces = [];
   var falling = [];       // snow from broken balls on its way down: { x, y, area, wait }
+  var blocks = [];        // BLOCKS plus the side panel's border, in screen px
+  var panelTop = null;    // screen y of the panel when it sits below the house (phones)
+  var maxBall = MAX_BALL; // smaller on small screens, so balls still fit in the rooms
   var piles = {};         // surface key -> column heights in px
   var held = null;        // snowball in hand
   var swipe = null;       // one-way swipe along a pile: { f, dir, dist, amount, vx, ball }
@@ -72,8 +89,26 @@
       var left = b.left + l.x * s, right = left + l.w * s;
       if (l.toEdge === "left") left = Math.min(left, area.left);
       if (l.toEdge === "right") right = Math.max(right, area.right);
-      list.push({ key: l.key, x: left, y: b.top + l.y * s, w: right - left, cap: l.cap });
+      list.push({ key: l.key, x: left, y: b.top + l.y * s, w: right - left, cap: l.cap, closed: l.closed });
     });
+    ROOM_FLOORS.forEach(function (y, i) {
+      list.push({ key: "room" + i, x: b.left + ROOM.x * s, y: b.top + y * s, w: ROOM.w * s, cap: 8, bare: true, closed: true });
+    });
+    blocks = BLOCKS.map(function (r) {
+      return { x: b.left + r.x * s, y: b.top + r.y * s, w: r.w * s, h: r.h * s };
+    });
+    maxBall = Math.min(MAX_BALL, b.width * 0.08);
+
+    // The panel's border: a wall beside the house, or a ledge below it.
+    var p = panel.getBoundingClientRect();
+    panelTop = p.top >= b.bottom - 2 ? p.top : null;
+    if (panelTop === null) {
+      blocks.push({ x: p.right - 2, y: -H, w: 2, h: H * 2 });
+    } else {
+      blocks.push({ x: 0, y: panelTop, w: W, h: 2 });
+      list.push({ key: "panel", x: 0, y: panelTop, w: W, cap: 8, bare: true, closed: true });
+    }
+
     var tray = trayBody.getBoundingClientRect();
     document.querySelectorAll(".tray-item:not(.vacated), #addImageBtn, #copyBtn").forEach(function (el) {
       var r = el.getBoundingClientRect();
@@ -84,8 +119,11 @@
       });
     });
 
-    // Bottom of the page: only holds snow from broken balls, never snowfall.
-    list.push({ key: "floor", x: 0, y: H, w: W, cap: 8, bare: true });
+    // `bare` surfaces only hold snow from broken balls, never snowfall.
+    // The bottom of the page is split where the panel's border meets it.
+    var split = panelTop === null ? p.right : W;
+    list.push({ key: "floor", x: 0, y: H, w: split, cap: 8, bare: true, closed: true });
+    if (split < W) list.push({ key: "floorRight", x: split, y: H, w: W - split, cap: 8, bare: true, closed: true });
 
     // Anything no longer listed (a card picked up or removed) loses its snow.
     var next = {};
@@ -132,7 +170,7 @@
     for (i = -half; i <= half; i++) weight += shape(i);
     for (i = -half; i <= half; i++) {
       var h = area / COL * shape(i) / weight, col = mid + i;
-      if (f.bare) { // page edges: fold back in
+      if (f.closed) { // walls: fold back in
         if (col < 0) col = -col;
         if (col >= cols) col = 2 * cols - 2 - col;
         col = Math.max(0, Math.min(cols - 1, col));
@@ -177,18 +215,19 @@
   function landing(x, y0, y1, solid) {
     for (var i = 0; i < surfaces.length; i++) {
       var f = surfaces[i];
-      if (x < f.x || x >= f.x + f.w) continue;
+      if (x < f.x || x >= f.x + f.w || (f.bare && !solid)) continue;
       var top = solid ? f.y : f.y - (f.pile[Math.floor((x - f.x) / COL)] || 0);
       if (y0 <= top && y1 >= top) return f;
     }
     return null;
   }
 
-  function snowAt(x, y) {
+  // `reach` widens the target for fingers.
+  function snowAt(x, y, reach) {
     return surfaces.some(function (f) {
       if (x < f.x || x >= f.x + f.w) return false;
       var h = f.pile[Math.floor((x - f.x) / COL)] || 0;
-      return h >= 1 && y >= f.y - h - 6 && y <= f.y + 5;
+      return h >= 1 && y >= f.y - h - (reach || 6) && y <= f.y + (reach || 5);
     });
   }
 
@@ -230,12 +269,12 @@
 
   // Ball area grows by the area of snow it picked up.
   function grow(r, removed) {
-    return Math.min(MAX_BALL, Math.sqrt(r * r + removed * COL / Math.PI));
+    return Math.min(Math.max(r, maxBall), Math.sqrt(r * r + removed * COL / Math.PI));
   }
 
-  function ballAt(x, y) {
+  function ballAt(x, y, reach) {
     for (var i = balls.length - 1; i >= 0; i--) {
-      if (Math.hypot(balls[i].x - x, balls[i].y - y) <= balls[i].r + 4) return balls[i];
+      if (Math.hypot(balls[i].x - x, balls[i].y - y) <= balls[i].r + (reach || 4)) return balls[i];
     }
     return null;
   }
@@ -421,6 +460,7 @@
       ball = swipe.ball = { x: x, y: 0, vx: 0, vy: 0, a: 0, r: grow(0, swipe.amount), grounded: true };
     }
     ball.x = x + swipe.dir * ball.r; // pushed along just ahead of the pointer
+    if (f.closed) ball.x = Math.max(f.x + ball.r, Math.min(f.x + f.w - ball.r, ball.x));
     ball.y = f.y - ball.r;
     ball.a += dx / ball.r;
     ball.vx = swipe.vx; // so it knocks other balls along
@@ -479,14 +519,15 @@
     swallowClick = false;
     if (e.button !== 0 || held || document.querySelector("dialog[open]")) return;
     endSwipe(0);
-    var ball = ballAt(e.clientX, e.clientY);
+    var reach = e.pointerType === "touch" ? 12 : 0;
+    var ball = ballAt(e.clientX, e.clientY, reach);
     if (ball) {
       balls.splice(balls.indexOf(ball), 1);
       ball.on = null; // lifts off its stack; balls on top come along
       e.stopPropagation(); // don't also pick up the item underneath
       swallowClick = true;
     } else {
-      if (isControl(e.target) || !snowAt(e.clientX, e.clientY)) return;
+      if (isControl(e.target) || !snowAt(e.clientX, e.clientY, reach)) return;
       ball = { x: e.clientX, y: e.clientY, a: 0, r: grow(4, brush(e.clientX, e.clientY, 0)) };
     }
     held = ball;
@@ -541,8 +582,10 @@
 
   function newFlake(anywhere) {
     var depth = Math.random();
+    // On phones the house spans the screen, so some flakes start below it.
+    var top = panelTop !== null && Math.random() < 0.4 ? panelTop : rand(-30, 0);
     return {
-      x: rand(-40, W + 40), y: anywhere ? rand(0, H) : rand(-30, 0),
+      x: rand(-40, W + 40), y: anywhere ? rand(0, H) : top,
       v: 28 + depth * 45, size: depth > 0.8 ? 3 : 2,
       alpha: 0.35 + depth * 0.6, phase: rand(0, 6.28)
     };
@@ -580,7 +623,7 @@
       f.y += f.v * dt;
       f.x += (wind + Math.sin(t + f.phase) * 10) * dt;
       var hit = landing(f.x, y0, f.y);
-      if (hit && !hit.bare) addSnow(hit, f.x, FLAKE_SNOW, 8);
+      if (hit) addSnow(hit, f.x, FLAKE_SNOW, 8);
       var indoors = f.x > hx && f.x < hx + HOUSE.w * s && f.y > hy && f.y < hy + HOUSE.h * s;
       if (hit || indoors || f.y > H) flakes[i] = newFlake(false);
     });
@@ -602,11 +645,15 @@
       return d.wait > 0;
     });
 
-    // Small steps, so fast balls can't skip through each other.
-    for (var n = 0; n < 3; n++) {
-      stepBalls(dt / 3);
+    // Small steps, so fast balls can't skip through each other
+    // or through a wall.
+    var fastest = balls.reduce(function (v, p) { return Math.max(v, Math.abs(p.vx), Math.abs(p.vy)); }, 0);
+    var steps = Math.max(3, Math.min(40, Math.ceil(fastest * dt / 4)));
+    for (var n = 0; n < steps; n++) {
+      stepBalls(dt / steps);
+      hitBlocks();
       collideBalls();
-      followStacks(dt / 3);
+      followStacks(dt / steps);
     }
 
     surfaces.forEach(function (f) { settle(f, dt); });
@@ -648,6 +695,48 @@
       p.vx *= Math.exp((loaded ? -5 : -1.2) * dt); // stacks slide, single balls roll
       if (Math.abs(p.vx) < 5) p.vx = 0;
       if (f && Math.abs(p.vx) > 20) p.r = grow(p.r, brush(p.x, f.y, 0)); // rolls up more snow
+    });
+  }
+
+  // Pushes stacks out of the walls, beams and panel border they run into.
+  function hitBlocks() {
+    balls.slice().forEach(function (p) {
+      if (p.on || p.broken) return;
+      var stack = chain(p);
+      stack.forEach(function (q) {
+        blocks.forEach(function (r) {
+          if (p.broken) return;
+          var dx = q.x - Math.max(r.x, Math.min(r.x + r.w, q.x));
+          var dy = q.y - Math.max(r.y, Math.min(r.y + r.h, q.y));
+          var dist = Math.hypot(dx, dy), nx, ny, depth;
+          if (dist >= q.r - 0.01) return;
+          if (dist > 0) {
+            nx = dx / dist;
+            ny = dy / dist;
+            depth = q.r - dist;
+          } else { // center is inside (let go on top of a wall): nearest way out
+            var out = [[-1, 0, q.x - r.x], [1, 0, r.x + r.w - q.x], [0, -1, q.y - r.y], [0, 1, r.y + r.h - q.y]]
+              .sort(function (a, b) { return a[2] - b[2]; })[0];
+            nx = out[0];
+            ny = out[1];
+            depth = out[2] + q.r;
+          }
+          if (p.grounded) { // standing on something: only sideways
+            if (Math.abs(nx) < 0.5) return;
+            nx = nx < 0 ? -1 : 1;
+            ny = 0;
+          }
+          stack.forEach(function (m) {
+            m.x += nx * depth;
+            m.y += ny * depth;
+          });
+          var speed = -(p.vx * nx + p.vy * ny);
+          if (speed <= 0) return;
+          p.vx += 1.5 * speed * nx;
+          p.vy += 1.5 * speed * ny;
+          if (speed > SMASH_SPEED) smash(p);
+        });
+      });
     });
   }
 

@@ -496,7 +496,9 @@ interface around it should be quiet enough to look like a display case for it.
   amount of snow, which can be rolled up again. Items and controls win over scooping loose snow, but a visible ball wins over
   whatever is under it. The snowflake button toggles it (remembered
   in `localStorage`), and it starts off under `prefers-reduced-motion`. If the artwork changes,
-  remeasure `LEDGES` and `HOUSE`.
+  remeasure `LEDGES`, `HOUSE`,
+  `ROOM`, `ROOM_FLOORS` and `BLOCKS`. The roof, walls, room floors and the side panel's border are solid
+  to thrown balls (on phones that border is a ledge below the house); a ball in hand passes through.
 - **Type.** One family for the interface. The sprite labels are their own thing and should look like
   they belong to the game, not to the toolbar.
 - **Empty tray.** When everything is placed, the tray body says so and points at the export button.
