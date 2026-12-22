@@ -1,6 +1,6 @@
 /* ---------------------------------------------------------------------
    Snow — purely decorative overlay. Falls over the page, piles up on the
-   roof, the grass and the tray, and can be brushed, scooped and thrown.
+   roof and the grass, and can be brushed, scooped and thrown.
    Draws to its own canvas; app.js calls window.drawSnowOnExport() to add
    the snow over the building to Copy/Export PNG.
 --------------------------------------------------------------------- */
@@ -56,8 +56,7 @@
   var toggle = document.getElementById("snowBtn");
   var stage = document.getElementById("stage");
   var building = document.getElementById("building");
-  var trayBody = document.getElementById("trayBody");
-  var panel = trayBody.closest(".tray");
+  var panel = document.querySelector(".tray");
   var ctx = canvas.getContext("2d");
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -66,6 +65,7 @@
   var flakes = [], bits = [], balls = [], surfaces = [];
   var falling = [];       // snow from broken balls on its way down: { x, y, area, wait }
   var blocks = [];        // BLOCKS plus the side panel's border, in screen px
+  var panelBox = null;    // side panel's rectangle; no snow falls there
   var panelTop = null;    // screen y of the panel when it sits below the house (phones)
   var maxBall = MAX_BALL; // smaller on small screens, so balls still fit in the rooms
   var piles = {};         // surface key -> column heights in px
@@ -101,6 +101,7 @@
 
     // The panel's border: a wall beside the house, or a ledge below it.
     var p = panel.getBoundingClientRect();
+    panelBox = p;
     panelTop = p.top >= b.bottom - 2 ? p.top : null;
     if (panelTop === null) {
       blocks.push({ x: p.right - 2, y: -H, w: 2, h: H * 2 });
@@ -109,23 +110,13 @@
       list.push({ key: "panel", x: 0, y: panelTop, w: W, cap: 8, bare: true, closed: true });
     }
 
-    var tray = trayBody.getBoundingClientRect();
-    document.querySelectorAll(".tray-item:not(.vacated), #addImageBtn, #copyBtn").forEach(function (el) {
-      var r = el.getBoundingClientRect();
-      var id = el.dataset.itemId;
-      list.push({
-        key: id || el.id, x: r.left, y: r.top, w: r.width, cap: 7,
-        hidden: !!id && (r.top < tray.top || r.top > tray.bottom)
-      });
-    });
-
     // `bare` surfaces only hold snow from broken balls, never snowfall.
     // The bottom of the page is split where the panel's border meets it.
     var split = panelTop === null ? p.right : W;
     list.push({ key: "floor", x: 0, y: H, w: split, cap: 8, bare: true, closed: true });
     if (split < W) list.push({ key: "floorRight", x: split, y: H, w: W - split, cap: 8, bare: true, closed: true });
 
-    // Anything no longer listed (a card picked up or removed) loses its snow.
+    // Anything no longer listed loses its snow.
     var next = {};
     list.forEach(function (f) {
       var cols = Math.max(1, Math.floor(f.w / COL));
@@ -142,7 +133,7 @@
       f.peak = pile.reduce(function (m, h) { return Math.max(m, h); }, f.cap);
     });
     piles = next;
-    surfaces = list.filter(function (f) { return !f.hidden; });
+    surfaces = list;
   }
 
   // Uneven, round-shouldered maximum depth, so full banks look drifted.
@@ -582,10 +573,8 @@
 
   function newFlake(anywhere) {
     var depth = Math.random();
-    // On phones the house spans the screen, so some flakes start below it.
-    var top = panelTop !== null && Math.random() < 0.4 ? panelTop : rand(-30, 0);
     return {
-      x: rand(-40, W + 40), y: anywhere ? rand(0, H) : top,
+      x: rand(-40, W + 40), y: anywhere ? rand(0, H) : rand(-30, 0),
       v: 28 + depth * 45, size: depth > 0.8 ? 3 : 2,
       alpha: 0.35 + depth * 0.6, phase: rand(0, 6.28)
     };
@@ -808,6 +797,7 @@
   function paint() {
     ctx.fillStyle = "#ffffff";
     flakes.forEach(function (f) {
+      if (panelBox && f.x < panelBox.right && f.x + f.size > panelBox.left && f.y + f.size > panelBox.top) return;
       ctx.globalAlpha = f.alpha;
       ctx.fillRect(Math.round(f.x), Math.round(f.y), f.size, f.size);
     });
