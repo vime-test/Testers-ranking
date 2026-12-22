@@ -571,10 +571,16 @@
   // Frame
   // ---------------------------------------------------------------
 
+  // Screen y of the grass on x's side of the house.
+  function groundAt(x, b) {
+    var ledge = LEDGES[x < b.left + b.width / 2 ? 1 : 2]; // grassL, grassR
+    return b.top + ledge.y * b.width / BG_SIZE;
+  }
+
   function newFlake(anywhere) {
-    var depth = Math.random();
+    var depth = Math.random(), x = rand(-40, W + 40);
     return {
-      x: rand(-40, W + 40), y: anywhere ? rand(0, H) : rand(-30, 0),
+      x: x, y: anywhere ? rand(0, groundAt(x, building.getBoundingClientRect())) : rand(-30, 0),
       v: 28 + depth * 45, size: depth > 0.8 ? 3 : 2,
       alpha: 0.35 + depth * 0.6, phase: rand(0, 6.28)
     };
@@ -614,15 +620,18 @@
       var hit = landing(f.x, y0, f.y);
       if (hit) addSnow(hit, f.x, FLAKE_SNOW, 8);
       var indoors = f.x > hx && f.x < hx + HOUSE.w * s && f.y > hy && f.y < hy + HOUSE.h * s;
-      if (hit || indoors || f.y > H) flakes[i] = newFlake(false);
+      // A flake can miss the grass when the snow rises around it.
+      if (hit || indoors || f.y > groundAt(f.x, b)) flakes[i] = newFlake(false);
     });
 
     bits = bits.filter(function (p) {
+      var y0 = p.y, ground = groundAt(p.x, b);
       p.vy += GRAVITY * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
-      return p.life > 0;
+      var outside = p.x < hx || p.x > hx + HOUSE.w * s;
+      return p.life > 0 && !(outside && y0 <= ground && p.y > ground);
     });
 
     // Pointer stopped mid-swipe: leave the ball where it is.
