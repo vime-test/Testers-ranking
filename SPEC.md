@@ -16,6 +16,7 @@ opening `index.html` directly in a browser (`file://`) as well as from a static 
 index.html
 styles.css
 app.js
+snow.js                 decorative snow overlay; also drawn onto the export while it is on
 assets/
   background.png        1024 x 1024 pixel-art building cutaway (supplied by the user)
   background-data.js     assets/background.png re-encoded as a data: URI (generated, see below)
@@ -435,6 +436,7 @@ Both "Copy PNG" and "Export PNG" render to the same offscreen `<canvas>`, at exa
 2. Draw the background (`BACKGROUND_DATA_URL`, not `assets/background.png` directly — see section 1)
    at 0, 0, BG_SIZE, BG_SIZE.
 3. For each placed item, draw the avatar and its name using the cell composition from section 2.
+4. If snow is on, draw the snow in front of the building on top, as it looks at that moment.
 
 They differ only in what happens to the rendered canvas next:
 
@@ -453,7 +455,8 @@ They differ only in what happens to the rendered canvas next:
   explicit action; a failed copy silently producing a download looks exactly like a successful copy
   if you're only watching the clipboard, which defeats the point of failure feedback at all.
 
-The tray is not part of either output. Only the building and the placed items.
+The tray is not part of either output. Only the building, the placed items and the
+snow in front of them.
 
 Draw the name text with a pixel-appropriate font, a solid dark outline or drop shadow behind it, so
 it stays readable over both the bright gold floor and the dark sewer floor. Minecraft's own
@@ -477,8 +480,20 @@ interface around it should be quiet enough to look like a display case for it.
 - **Grid affordance.** Cell boundaries stay invisible while idle — the building should look like a
   picture, not a spreadsheet. They appear only during a drag, and only as much as needed to show
   where the item will land.
-- **Motion.** One place only: the settle when an item lands in a cell. No entrance animations, no
-  hover transitions on every element.
+- **Motion.** The settle when an item lands in a cell, plus the snow overlay below. No entrance
+  animations, no hover transitions on every element.
+- **Snow.** `snow.js` draws falling snow that piles on the roof, the grass and the tray cards and
+  buttons, never inside the rooms. Swiping one way along a pile rolls it into a
+  snowball that grows with the snow collected (a thin layer is just swept away); balls can be grabbed, carried and thrown, and keep
+  their momentum. Balls collide; one set down on another sticks, and a stack of three becomes a
+  snowman (eyes, twig arms, scarf) sized from its balls. Lifting a ball takes those above it along,
+  and a hard hit knocks a stack apart. A ball that falls hard onto another,
+  or is clearly bigger than the one it is set on, breaks both.
+  A ball that hits anything too fast breaks into a pile holding the same
+  amount of snow, which can be rolled up again. Items and controls win over scooping loose snow, but a visible ball wins over
+  whatever is under it. The snowflake button toggles it (remembered
+  in `localStorage`), and it starts off under `prefers-reduced-motion`. If the artwork changes,
+  remeasure `LEDGES` and `HOUSE`.
 - **Type.** One family for the interface. The sprite labels are their own thing and should look like
   they belong to the game, not to the toolbar.
 - **Empty tray.** When everything is placed, the tray body says so and points at the export button.

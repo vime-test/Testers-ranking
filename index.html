@@ -21,6 +21,7 @@
         <img class="tray-logo" src="assets/icon.png" alt="">
         Testers Ranking
       </h1>
+      <button type="button" class="snow-btn" id="snowBtn" aria-label="Snow" aria-pressed="false" title="Toggle snow">&#10052;&#65038;</button>
       <button type="button" class="btn" id="addImageBtn">+ Add image</button>
       <div class="folder-row" id="githubRow" hidden>
         <button type="button" class="btn btn-ghost" id="githubConnectBtn">Connect GitHub…</button>
@@ -99,9 +100,12 @@
 
 <div class="drag-ghost" id="dragGhost" hidden></div>
 
+<canvas class="snow-canvas" id="snowCanvas" aria-hidden="true" hidden></canvas>
+
 <canvas id="exportCanvas" width="1024" height="1024" hidden></canvas>
 
 <script src="assets/background-data.js"></script>
 <script src="app.js"></script>
+<script src="snow.js"></script>
 </body>
 </html>

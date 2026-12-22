@@ -92,6 +92,7 @@ button {
 }
 
 .tray-header {
+  position: relative;
   flex: 0 0 auto;
   padding: 20px 16px 16px;
   border-bottom: 1px solid var(--stone-700);
@@ -482,6 +483,41 @@ body.dragging-item .placed-item {
   text-shadow: 1px 1px 0 #000;
   white-space: nowrap;
 }
+
+/* ------------------------------------------------------------------ */
+/* Snow (snow.js)                                                      */
+/* ------------------------------------------------------------------ */
+
+.snow-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 500; /* over the page, under the drag ghost */
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.snow-btn {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: var(--stone-500);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.snow-btn:hover { background: var(--stone-800); }
+.snow-btn[aria-pressed="true"] { color: var(--stone-50); }
+
+body.snow-grab, body.snow-grab * { cursor: grab; }
+body.snow-holding, body.snow-holding * { cursor: grabbing; user-select: none; }
 
 /* ------------------------------------------------------------------ */
 /* Add-image dialog                                                    */

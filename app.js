@@ -1315,6 +1315,8 @@
         );
       }
     }
+
+    if (window.drawSnowOnExport) window.drawSnowOnExport(ctx, BG_SIZE); // snow.js; no-op when off
   }
 
   // Returns a Promise<Blob> for the current export canvas. Draws fresh
