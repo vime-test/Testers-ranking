@@ -291,6 +291,29 @@ body.dragging-item .placed-item {
   position: relative;
 }
 
+/* Scenery beside the square (backdrop.js). The gradient covers any space
+   above and below it in tall windows: sky on top, soil underneath. */
+.stage.has-backdrop {
+  overflow: hidden;
+  background: linear-gradient(#111427 50%, #211515 50%);
+}
+
+.backdrop {
+  display: none;
+  position: absolute;
+  top: 0;
+  width: 200%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.has-backdrop .backdrop { display: block; }
+
+/* Tucked 1px under the square so no gap shows at fractional sizes. */
+.backdrop-left { right: calc(100% - 1px); }
+.backdrop-right { left: calc(100% - 1px); }
+
 .canvas-wrap {
   position: relative;
   aspect-ratio: 1 / 1;

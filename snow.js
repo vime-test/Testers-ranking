@@ -31,15 +31,17 @@
 
   // Ledges in assets/background.png, measured in its 1024px space.
   var BG_SIZE = 1024;
+  // toEdge: carries on across the scenery beside the square (backdrop.js).
   var LEDGES = [
     { key: "roof", x: 62, y: 68, w: 900, cap: 14 },
-    { key: "grassL", x: 0, y: 729, w: 70, cap: 9 },
-    { key: "grassR", x: 953, y: 742, w: 71, cap: 9 }
+    { key: "grassL", x: 0, y: 729, w: 70, cap: 9, toEdge: "left" },
+    { key: "grassR", x: 953, y: 742, w: 71, cap: 9, toEdge: "right" }
   ];
   var HOUSE = { x: 70, y: 68, w: 883, h: 892 };
 
   var canvas = document.getElementById("snowCanvas");
   var toggle = document.getElementById("snowBtn");
+  var stage = document.getElementById("stage");
   var building = document.getElementById("building");
   var trayBody = document.getElementById("trayBody");
   var ctx = canvas.getContext("2d");
@@ -65,8 +67,12 @@
     var list = [];
     var b = building.getBoundingClientRect();
     var s = b.width / BG_SIZE;
+    var area = stage.classList.contains("has-backdrop") ? stage.getBoundingClientRect() : b;
     LEDGES.forEach(function (l) {
-      list.push({ key: l.key, x: b.left + l.x * s, y: b.top + l.y * s, w: l.w * s, cap: l.cap });
+      var left = b.left + l.x * s, right = left + l.w * s;
+      if (l.toEdge === "left") left = Math.min(left, area.left);
+      if (l.toEdge === "right") right = Math.max(right, area.right);
+      list.push({ key: l.key, x: left, y: b.top + l.y * s, w: right - left, cap: l.cap });
     });
     var tray = trayBody.getBoundingClientRect();
     document.querySelectorAll(".tray-item:not(.vacated), #addImageBtn, #copyBtn").forEach(function (el) {

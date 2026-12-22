@@ -16,6 +16,7 @@ opening `index.html` directly in a browser (`file://`) as well as from a static 
 index.html
 styles.css
 app.js
+backdrop.js             scenery beside the square on wide screens; never part of the export
 snow.js                 decorative snow overlay; also drawn onto the export while it is on
 assets/
   background.png        1024 x 1024 pixel-art building cutaway (supplied by the user)
@@ -482,6 +483,8 @@ interface around it should be quiet enough to look like a display case for it.
   where the item will land.
 - **Motion.** The settle when an item lands in a cell, plus the snow overlay below. No entrance
   animations, no hover transitions on every element.
+- **Backdrop.** On wide screens `backdrop.js` continues the sky, grass and soil on both sides of the
+  square. The square, the grid and the export are unaffected. If the artwork changes, remeasure `SIDES`.
 - **Snow.** `snow.js` draws falling snow that piles on the roof, the grass and the tray cards and
   buttons, never inside the rooms. Swiping one way along a pile rolls it into a
   snowball that grows with the snow collected (a thin layer is just swept away); balls can be grabbed, carried and thrown, and keep
