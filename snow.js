@@ -63,7 +63,7 @@
   var on = false, raf = 0, last = 0, startedAt = 0;
   var W = 0, H = 0;
   var flakes = [], bits = [], balls = [], surfaces = [];
-  var falling = [];       // snow from broken balls on its way down: { x, y, area, wait }
+  var chunks = [];        // pieces of broken balls, each carrying `area` px^2 of snow to where it lands
   var blocks = [];        // BLOCKS plus the side panel's border, in screen px
   var panelBox = null;    // side panel's rectangle; no snow falls there
   var panelTop = null;    // screen y of the panel when it sits below the house (phones)
@@ -152,7 +152,7 @@
   }
 
   // Heaps `area` px^2 of snow around x as a mound. Whatever hangs over the
-  // edge of a ledge drops to the next surface down, so no snow is lost.
+  // edge of a ledge falls off it, so no snow is lost.
   function dumpSnow(f, x, area) {
     var cols = f.pile.length, mid = Math.floor((x - f.x) / COL);
     var half = Math.max(2, Math.round(Math.sqrt(area / Math.PI) * 3 / COL));
@@ -170,23 +170,13 @@
       else if (col >= cols) right += h * COL;
       else f.pile[col] += h;
     }
-    if (left > 1) dropSnow(f.x - 4, f.y + 1, left);
-    if (right > 1) dropSnow(f.x + f.w + 4, f.y + 1, right);
+    spill(f, 0, f.x - 4, left);
+    spill(f, cols - 1, f.x + f.w + 4, right);
   }
 
-  // First surface at or below (x, y).
-  function surfaceBelow(x, y) {
-    var under = null;
-    surfaces.forEach(function (f) {
-      if (x >= f.x && x < f.x + f.w && f.y >= y && (!under || f.y < under.y)) under = f;
-    });
-    return under;
-  }
-
-  function dropSnow(x, y, area) {
-    x = Math.max(0, Math.min(W - 1, x));
-    var under = surfaceBelow(x, y);
-    if (under) dumpSnow(under, x, area);
+  function spill(f, edgeCol, x, area) {
+    if (area > 4) chunks.push({ x: x, y: f.y, vx: 0, vy: 0, area: area });
+    else f.pile[edgeCol] += area / COL;
   }
 
   function settle(f, dt) {
@@ -202,11 +192,12 @@
   }
 
   // Surface whose top edge is crossed moving from y0 down to y1 at x.
-  // Flakes stop on the snow; balls (`solid`) sink through it to the ledge.
-  function landing(x, y0, y1, solid) {
+  // Flakes and chunks stop on the snow; balls (`solid`) sink through it to
+  // the ledge. Flakes ignore bare surfaces.
+  function landing(x, y0, y1, solid, chunk) {
     for (var i = 0; i < surfaces.length; i++) {
       var f = surfaces[i];
-      if (x < f.x || x >= f.x + f.w || (f.bare && !solid)) continue;
+      if (x < f.x || x >= f.x + f.w || (f.bare && !solid && !chunk)) continue;
       var top = solid ? f.y : f.y - (f.pile[Math.floor((x - f.x) / COL)] || 0);
       if (y0 <= top && y1 >= top) return f;
     }
@@ -281,13 +272,64 @@
     }
   }
 
-  // Breaks a ball into a pile of the same amount of snow.
+  // Breaks a ball into chunks that together hold all of its snow.
   function burst(p) {
     p.broken = true;
-    var under = surfaceBelow(p.x, p.y);
-    var drop = under ? Math.max(0, under.y - p.y - p.r) : 0;
-    falling.push({ x: p.x, y: p.y, area: Math.PI * p.r * p.r, wait: Math.sqrt(2 * drop / GRAVITY) });
-    spray(p.x, p.y, Math.ceil(p.r * 2), 0, -120, 160);
+    var area = Math.PI * p.r * p.r;
+    var count = Math.max(6, Math.min(90, Math.round(area / 24)));
+    for (var i = 0; i < count; i++) {
+      var angle = rand(0, 6.28), dist = p.r * Math.sqrt(Math.random());
+      var x = p.x + Math.cos(angle) * dist, y = p.y + Math.sin(angle) * dist;
+      if (blockAt(x, y)) { x = p.x; y = p.y; }
+      chunks.push({
+        x: x, y: y, area: area / count,
+        vx: p.vx * 0.25 + rand(-70, 70),
+        vy: p.grounded ? rand(-220, -40) : p.vy * 0.2 + rand(-120, 40)
+      });
+    }
+    spray(p.x, p.y, Math.ceil(p.r), 0, -120, 160); // fine powder, just for show
+  }
+
+  function blockAt(x, y) {
+    return blocks.find(function (r) {
+      return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+    });
+  }
+
+  function stepChunks(dt) {
+    var fastest = chunks.reduce(function (v, c) {
+      return Math.max(v, Math.abs(c.vx) / 2, Math.abs(c.vy) / 6);
+    }, 0);
+    var steps = Math.max(1, Math.min(30, Math.ceil(fastest * dt))); // too short to skip a wall
+    for (var n = 0; n < steps; n++) {
+      var moving = chunks;
+      chunks = []; // spill() may add more while these land
+      moving.forEach(function (c) { if (!moveChunk(c, dt / steps)) chunks.push(c); });
+    }
+  }
+
+  // Returns true once the chunk has landed and joined a pile.
+  function moveChunk(c, dt) {
+    var y0 = c.y;
+    c.vy += GRAVITY * dt;
+    c.vx *= Math.exp(-1.5 * dt);
+    var x = Math.max(1, Math.min(W - 1, c.x + c.vx * dt)), y = c.y + c.vy * dt;
+    if (!blockAt(c.x, c.y)) {
+      if (blockAt(x, c.y)) { // wall
+        x = c.x;
+        c.vx *= -0.3;
+      }
+      if (c.vy < 0 && blockAt(x, y)) { // ceiling
+        y = c.y;
+        c.vy = 0;
+      }
+    }
+    c.x = x;
+    c.y = y;
+    // The second check catches chunks the pile has already risen past.
+    var f = c.vy > 0 && (landing(x, y0, y, false, true) || landing(x, y0, y, true));
+    if (f) dumpSnow(f, x, c.area);
+    return !!f;
   }
 
   // ---------------------------------------------------------------
@@ -557,7 +599,7 @@
       b.y -= dy;
       if (b.bottom !== null) b.bottom -= dy;
     });
-    falling.forEach(function (d) { d.y -= dy; });
+    chunks.forEach(function (c) { c.y -= dy; });
   }
 
   function onClick(e) {
@@ -637,11 +679,7 @@
     // Pointer stopped mid-swipe: leave the ball where it is.
     if (swipe && pointer && performance.now() - pointer.t > 150) endSwipe(0);
 
-    falling = falling.filter(function (d) {
-      d.wait -= dt;
-      if (d.wait <= 0) dropSnow(d.x, d.y, d.area);
-      return d.wait > 0;
-    });
+    stepChunks(dt);
 
     // Small steps, so fast balls can't skip through each other
     // or through a wall.
@@ -826,6 +864,13 @@
 
     ctx.fillStyle = "#ffffff";
     bits.forEach(function (p) { ctx.fillRect(Math.round(p.x), Math.round(p.y), COL, COL); });
+    chunks.forEach(function (c) {
+      var side = Math.max(COL, snap(Math.sqrt(c.area))), x = Math.round(c.x - side / 2), y = Math.round(c.y - side);
+      ctx.fillStyle = "#c9d5e8";
+      ctx.fillRect(x, y, side, side);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x, y, side, Math.max(COL, side - COL));
+    });
     balls.forEach(function (b) { if (!b.on) drawStack(b); });
     if (swipe && swipe.ball) drawBall(swipe.ball);
     if (held) drawStack(held);
@@ -878,7 +923,7 @@
       cancelAnimationFrame(raf);
       onUp();
       swipe = null;
-      flakes = []; bits = []; balls = []; falling = []; surfaces = []; piles = {}; pointer = null;
+      flakes = []; bits = []; balls = []; chunks = []; surfaces = []; piles = {}; pointer = null;
       document.body.classList.remove("snow-grab");
     }
   }
